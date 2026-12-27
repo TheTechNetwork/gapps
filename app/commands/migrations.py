@@ -2,6 +2,8 @@ import os
 
 from alembic import command
 from alembic.config import Config
+from alembic.runtime.migration import MigrationContext
+from alembic.script import ScriptDirectory
 
 from app import db
 from config import basedir
@@ -25,7 +27,15 @@ def init():
 
 def migrate(message=None):
     """Write a migration for the differences between the models and the database"""
-    command.revision(get_config(), message=message, autogenerate=True)
+    config = get_config()
+    known = {script.revision for script in ScriptDirectory.from_config(config).walk_revisions()}
+    with db.engine.connect() as connection:
+        applied = MigrationContext.configure(connection).get_current_heads()
+    if not known.issuperset(applied):
+        # The files are gone, for example because the container was recreated.
+        # The new migration comes from the real tables, so start over.
+        command.stamp(config, "base", purge=True)
+    command.revision(config, message=message, autogenerate=True)
 
 
 def stamp(revision="head"):

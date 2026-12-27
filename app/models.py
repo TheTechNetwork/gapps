@@ -979,7 +979,7 @@ class Tenant(db.Model, QueryMixin, AuthorizerMixin):
 
     @validates("name")
     def _validate_name(self, key, name):
-        special_characters = "!\"#$%&'()*+,-./:;<=>?@[\]^`{|}~"
+        special_characters = "!\"#$%&'()*+,-./:;<=>?@[\\]^`{|}~"
         if any(c in special_characters for c in name):
             raise ValueError("Illegal characters in name")
         return name

@@ -38,6 +38,26 @@ Track Progress of Controls          |
 
 Follow the documentation [documentation](https://web-gapps.pages.dev/docs)
 
+With Docker Compose, create a `.env` file next to `docker-compose.yml` first. The key signs the sessions and API tokens, so keep it secret.
+```
+echo "SECRET_KEY=$(openssl rand -hex 32)" >> .env
+docker compose up -d --build
+```
+Open http://localhost:8000 and sign in as `admin@example.com` with the password `admin1234567`. Gapps then asks for a new password. To start with another account, set `DEFAULT_EMAIL` and `DEFAULT_PASSWORD` in `.env` before the first start.
+
+The database and the uploaded evidence are kept in Docker volumes. Older versions of the compose file kept both inside the containers. Before you update such an installation, save them:
+```
+docker exec postgres pg_dump -U db1 -d db1 -Fc > gapps.dump
+docker cp app:/app/app/files/evidence ./evidence
+```
+Then restore them into the new containers:
+```
+docker compose up -d postgres
+docker exec -i postgres pg_restore -U db1 -d db1 < gapps.dump
+docker compose up -d --build
+docker cp ./evidence/. app:/app/app/files/evidence
+```
+
 
 ### FAQ
 
@@ -75,8 +95,10 @@ When starting Gapps for the first time, it will automatically create the databas
 ##### Running Gapps for development
 Sometimes you may want to run Gapps outside of Docker. You can do this by starting the Postgres container and then starting Gapps in the foreground.
 
-1. Uncomment ports declaration [here](https://github.com/bmarsh9/gapps/blob/e8dd926fb946e47fa66f918afa543c535ae212be/docker-compose.yml#L59)
-2. Start the postgres container: `docker-compose up -d postgres`
+Use Python 3.14, like the Docker image.
+
+1. Install the packages: `pip install -r requirements.txt`
+2. Start the postgres container: `docker compose up -d postgres`
 3. Set the following env variables:
 ```
 export POSTGRES_HOST=${POSTGRES_HOST:-localhost}
@@ -85,13 +107,22 @@ export POSTGRES_USER=${POSTGRES_USER:-db1}
 export POSTGRES_DB=${POSTGRES_DB:-db1}
 export SQLALCHEMY_DATABASE_URI="postgresql://db1:db1@localhost/db1"
 ```
-4. Run `export FLASK_CONFIG=development;bash run.sh` 
+4. Run `export FLASK_CONFIG=development;bash run.sh`
 5. Gapps should be running and connected to the database. You can now make changes to the code.
+
+##### Running the tests
+The tests need an empty Postgres database, and they delete everything in it.
+```
+pip install -r requirements-dev.txt
+export TEST_DATABASE_URI="postgresql://db1:db1@localhost/gapps_test"
+pytest
+```
 
 ##### Running with Docker Desktop
 1. Download the [docker-compose.yml](https://github.com/bmarsh9/gapps/blob/main/docker-compose.yml) file
 2. Open up a elevated command prompt and change directories (cd) to where the docker-compose.yml file was downloaded (likely Downloads)
-3. Run `docker compose up`
+3. Set `SECRET_KEY` as described under Getting Started
+4. Run `docker compose up`
 
 ##### View env variables for debugging
 ```
@@ -106,8 +137,8 @@ docker exec -e INIT_MIGRATE=yes -e MIGRATE=yes -e ONESHOT=yes gapps bash run.sh
 ```
 docker-compose up -d
 docker exec -it gapps bash
+python3 manage.py db init
 python3 manage.py db migrate
-python3 manage.py db stamp head
 python3 manage.py db upgrade
 exit
 ```

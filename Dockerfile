@@ -1,31 +1,12 @@
-FROM python:3.9-slim AS builder
+FROM python:3.14-slim
 
-# Install build dependencies
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    libpq-dev \
-    gcc \
-    && rm -rf /var/lib/apt/lists/*
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
-# Install Python packages
 COPY requirements.txt .
-RUN pip install --upgrade pip setuptools wheel && \
-    pip install -r requirements.txt
-
-# Final application image
-FROM python:3.9-slim AS app
-
-WORKDIR /app
-
-# Install runtime dependencies
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    libpq5 \
-    && rm -rf /var/lib/apt/lists/*
-
-# Copy pre-installed Python packages from builder
-COPY --from=builder /usr/local /usr/local/
+RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 CMD ["/bin/bash", "run.sh"]

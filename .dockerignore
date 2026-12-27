@@ -1,0 +1,13 @@
+.git
+.github
+.env
+**/__pycache__
+**/node_modules
+app/files/evidence
+app/files/reports
+docker-compose.yml
+Dockerfile
+img
+migrations
+tests
+tl_src

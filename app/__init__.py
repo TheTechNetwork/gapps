@@ -23,6 +23,11 @@ def create_app(config_name="default"):
     configure_logging(app)
     set_config_options(app)
 
+    if app.config["SECRET_KEY"] == app.config["DEFAULT_SECRET_KEY"]:
+        app.logger.warning(
+            "SECRET_KEY is not set. Anyone can sign in as any user until you set it."
+        )
+
     """
     @app.before_request
     def before_request():
