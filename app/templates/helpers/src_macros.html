@@ -1,65 +1,69 @@
 {% macro filehelper(grid=False,apex=False,datepicker=False,spinner=False,select=False,sortable=False,driver=True,editor=False,confetti=False,mentions=False,sanitize=False,files=False,tags=False,markdown=False,report=False) -%}
   {% if sanitize %}
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.3/purify.min.js" integrity="sha512-TBmnYz6kBCpcGbD55K7f4LZ+ykn3owqujFnUiTSHEto6hMA7aV4W7VDPvlqDjQImvZMKxoR0dNY5inyhxfZbmA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.2/dist/purify.min.js" integrity="sha384-Zde7GXYEqivtf6MDEdlJYlSvFw8HvMuFNe97MxA/ZaALvsMNSB/+vUheqcIZyTlL" crossorigin="anonymous"></script>
   {%endif%}
   {% if spinner %}
     <script type="text/javascript" src="https://cdn.jsdelivr.net/gh/loadingio/ldLoader@v1.0.0/dist/ldld.min.js"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/loadingio/ldLoader@v1.0.0/dist/ldld.min.css">
   {%endif%}
   {% if grid %}
-<!--    <script src="https://cdn.jsdelivr.net/npm/ag-grid-community/dist/ag-grid-community.min.js"></script>-->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/ag-grid/31.3.2/ag-grid-community.min.js" integrity="sha512-e+7R705ihsDLzL0wd0VcqCH6K008RSA55CFpcaGtcpHBFSu1SK/sdkNoI9ZjqcBBau8mvq4TT9r2PudMXydKJQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="https://cdn.jsdelivr.net/npm/ag-grid-community@37.0.0/dist/ag-grid-community.min.noStyle.js" integrity="sha384-StLSOWgJtQyyAeVe1Mir6W2tBZScMMpWOlJCj2BNY0nApJV90Ezmvu0UMdvovxyF" crossorigin="anonymous"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community@37.0.0/styles/ag-grid.min.css" integrity="sha384-z0OWyzV9d1WwsAp6rhAe6nU9xQ7mXCtgawfXQkIAQKWwdbV/FYgCfW+Q6H3Cvj4v" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community@37.0.0/styles/ag-theme-quartz.min.css" integrity="sha384-Hg+YcgDnUB97ConPk4lHkqkwUbdCiq6KxJNTwhWyBrMYCP8zZwfjsiht++rroTBf" crossorigin="anonymous">
+    <script>agGrid.provideGlobalGridOptions({ theme: 'legacy', paginationPageSizeSelector: [25, 50, 100] });</script>
     <script src="{{ url_for('static', filename='js/field-transformers.js') }}"></script>
     <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/custom-grid.css') }}"/>
   {% endif %}
   {% if apex %}
-    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    {# 5.0.0 is the last release under the MIT licence #}
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts@5.0.0/dist/apexcharts.min.js" integrity="sha384-unxUBkb3z/RpcMq0hNQRqod/tnpd6a4g2/VYXCA4ZmgVTWc2a/QUl1CiHt5MN7Q2" crossorigin="anonymous"></script>
   {% endif %}
   {% if datepicker %}
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css" integrity="sha384-RkASv+6KfBMW9eknReJIJ6b3UnjKOKC5bOUaNgIY778NFbQ8MtWq9Lr/khUgqtTt" crossorigin="anonymous">
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js" integrity="sha384-5JqMv4L/Xa0hfvtF06qboNdhvuYXUku9ZrhZh3bSk8VXF0A/RuSLHpLsSV9Zqhl6" crossorigin="anonymous"></script>
   {% endif %}
   {% if select %}
-    <script src="https://unpkg.com/slim-select@latest/dist/slimselect.min.js"></script>
-    <link rel="stylesheet" href="https://unpkg.com/slim-select@latest/dist/slimselect.css" />
+    <script src="https://cdn.jsdelivr.net/npm/slim-select@4.8.0/dist/slimselect.js" integrity="sha384-cHNE7REUHV3HJ0XLzEZkQWYtqGol5z6ygWbFTnK563Ldb2juCArI+TBPFVS5yO9R" crossorigin="anonymous"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/slim-select@4.8.0/dist/slimselect.css" integrity="sha384-PzQWtd4OYUInWPYbFQ5KwR8Dgu/tKbm3KwdnvODwvU4qEjwXAkknHABdtx1jKK27" crossorigin="anonymous">
     <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/custom-slim.css') }}"/>
 
   {% endif %}
   {% if editor %}
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/tinymce/6.2.0/tinymce.min.js" integrity="sha512-tofxIFo8lTkPN/ggZgV89daDZkgh1DunsMYBq41usfs3HbxMRVHWFAjSi/MXrT+Vw5XElng9vAfMmOWdLg0YbA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tinymce@8.12.0/tinymce.min.js" integrity="sha384-fiA6qMez8uLDL9CJzDiR6RywYnm1AOHScoMygk4yVI2kX1LwKTGfy8/5HjekZsgy" crossorigin="anonymous"></script>
     <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/tiny_custom.css') }}"/>
-    <script src="https://cdn.jsdelivr.net/npm/tinymce-variable@0.9.2/src/plugin.min.js"></script>
+    <script src="{{ url_for('static', filename='js/tinymce-variable.js') }}"></script>
   {% endif %}
   {% if confetti %}
-    <script src="https://cdn.jsdelivr.net/npm/tsparticles-confetti@2.9.3/tsparticles.confetti.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tsparticles/confetti@4.6.0/tsparticles.confetti.bundle.min.js" integrity="sha384-8r0mwtseSdWVDVBeNRoAG3um23+IUzQ1OZKvG0BdXNUOJLHcDR8bGe+ywV+/69X8" crossorigin="anonymous"></script>
   {% endif %}
   {% if mentions %}
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tributejs/5.1.3/tribute.css" integrity="sha512-GnwBnXd+ZGO9CdP343MUr0jCcJXCr++JVtQRnllexRW2IDq4Zvrh/McTQjooAKnSUbXZ7wamp7AQSweTnfMVoA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/tributejs/5.1.3/tribute.min.js" integrity="sha512-KJYWC7RKz/Abtsu1QXd7VJ1IJua7P7GTpl3IKUqfa21Otg2opvRYmkui/CXBC6qeDYCNlQZ7c+7JfDXnKdILUA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tributejs@5.1.3/dist/tribute.css" integrity="sha384-BEl7NTEQtvTJgY+W3AyEVpRQnSFyrJGDgRLRPVz6z1JJEpSKVwUcEVpg4/r50qqF" crossorigin="anonymous">
+    <script src="https://cdn.jsdelivr.net/npm/tributejs@5.1.3/dist/tribute.min.js" integrity="sha384-nffZDFVrOpJWNBkkJMeGYXwdwl1SnzS6N87lfgvGWX1k36fIMZVgTVzFZZ/CbTR/" crossorigin="anonymous"></script>
   {% endif %}
   {% if files %}
-    <link href="https://unpkg.com/filepond/dist/filepond.css" rel="stylesheet">
-    <script src="https://unpkg.com/filepond/dist/filepond.js"></script>
-    <link href="https://unpkg.com/filepond-plugin-image-preview/dist/filepond-plugin-image-preview.css" rel="stylesheet">
-    <script src="https://unpkg.com/filepond-plugin-image-preview/dist/filepond-plugin-image-preview.js"></script>
+    {# the image preview plugin needs filepond 4 #}
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/filepond@4.32.16/dist/filepond.min.css" integrity="sha384-cI6y+oxzWbHBJGe9L7f3i0quIbJVVS0RSAiuCSoh0YqAlaEru5TlKmWTfXDkui4+" crossorigin="anonymous">
+    <script src="https://cdn.jsdelivr.net/npm/filepond@4.32.16/dist/filepond.min.js" integrity="sha384-h6i1IZoEdPHbEPzTLub9N8B1rc9Q524qyDS6jZ1LeDC4U7gXmStcQ5QHxZYmZ5TF" crossorigin="anonymous"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/filepond-plugin-image-preview@4.6.12/dist/filepond-plugin-image-preview.min.css" integrity="sha384-KL+ecAmgO5Xbip9KBhAIJTHpZHpJFP2pew6htUTXpob1cipZ+zLRyGh2M0wHcARB" crossorigin="anonymous">
+    <script src="https://cdn.jsdelivr.net/npm/filepond-plugin-image-preview@4.6.12/dist/filepond-plugin-image-preview.min.js" integrity="sha384-wGezC7N90KbkjgHvCbNjlz7d502kSpRFW9oc/m/rd2xiKZHlKwA2sb5p5fa/nYil" crossorigin="anonymous"></script>
 
   {% endif %}
   {% if sortable %}
-    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.7/Sortable.min.js" integrity="sha384-DgmC6Xe2bSN2WjTDXzWYbUbxyhNP+NNkGDR/g78pCXV7E7rcVTGxVg0uIVCUUcBc" crossorigin="anonymous"></script>
   {% endif %}
   {% if driver %}
-    <script src="https://cdn.jsdelivr.net/npm/driver.js@1.0.1/dist/driver.js.iife.js"></script>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/driver.js@1.0.1/dist/driver.css"/>
+    <script src="https://cdn.jsdelivr.net/npm/driver.js@1.14.0/dist/driver.js.iife.js" integrity="sha384-0fSBYDd+zN+yo/szH/rAT0tN30dPGCDcfyS9XXEQtz/tXLMqBh/ewu0KDMlZQKjQ" crossorigin="anonymous"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/driver.js@1.14.0/dist/driver.css" integrity="sha384-BJfO5/tOobs3YQKlK7AV19ilZxd21Hf8EaBcHREEzsJqlntNPqPWP27BSUqHQ45G" crossorigin="anonymous">
   {% endif %}
   {% if tags %}
     <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/tags.css') }}"/>
   {% endif %}
   {% if markdown %}
-    <script src="https://cdn.jsdelivr.net/npm/markdown-it@14.1.0/dist/markdown-it.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/markdown-it@15.2.2/dist/browser/markdown-it.umd.min.js" integrity="sha384-K4ueYKd4VOZxiQUemn/SRdg25iLyQSuNqBWsLdFa9pA5w6zZWGJvQNhknS/LGSjZ" crossorigin="anonymous"></script>
   {% endif %}
   {% if report %}
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/3.0.1/jspdf.umd.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js" integrity="sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@5.0.9/dist/jspdf.plugin.autotable.min.js" integrity="sha384-A77YsHWitrPuAj8E0AuB033EXzymUxIajnWKPzrrzqFoYYSCEpFennDUjMG2R1L3" crossorigin="anonymous"></script>
   {% endif %}
 
 {%- endmacro %}

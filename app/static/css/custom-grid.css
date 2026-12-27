@@ -14,7 +14,7 @@ form.ag-filter-wrapper.ag-focus-managed {
   border-radius: 5px;
   background-color: white;
 }
-.ag-header-container {
+.ag-header {
   background-color: rgba(0, 0, 0, 0.03);
 }
 .ag-theme-quartz {
@@ -25,6 +25,8 @@ form.ag-filter-wrapper.ag-focus-managed {
   --ag-background-color: theme(colors.current);
   --ag-foreground-color: theme(colors.current);
   --ag-control-panel-background-color: white;
+  --ag-menu-background-color: white;
+  --ag-menu-border-color: #dedede;
   --ag-icon-font-color: #cacbcc;
 
 }
@@ -33,4 +35,13 @@ form.ag-filter-wrapper.ag-focus-managed {
 }
 .ag-select-list-item, .ag-picker-field-display, .ag-filter-body-wrapper {
   color: #384c65;
+}
+.ag-menu input, .ag-menu .ag-label, .ag-menu .ag-icon {
+  color: #384c65;
+}
+.ag-menu .ag-picker-field-wrapper {
+  background-color: white;
+}
+.ag-paging-panel .ag-picker-field-display {
+  color: inherit;
 }
