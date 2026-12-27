@@ -21,7 +21,7 @@ class UserFlow:
         self.user_dict = {}
         self.flow_type = flow_type
         self.provider = provider
-        self.next_page = next_page
+        self.next_page = next_page if misc.is_safe_redirect(next_page) else None
 
         self.validate_flow()
         self.validate_provider()
@@ -113,7 +113,7 @@ class UserFlow:
 
         return redirect(self.next_page or url_for("main.home"))
 
-    def _handle_register(self):
+    def _handle_register(self, token=None):
         """
         Handles self-service registration flow. This flow will only be used
         when self-service registration is enabled (current_app.is_self_registration_enabled).

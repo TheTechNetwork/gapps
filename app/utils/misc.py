@@ -40,6 +40,17 @@ def perform_pwd_checks(password, password_two=None):
     return True
 
 
+def is_safe_redirect(target):
+    """
+    Only follow "next" links that stay on this site. Browsers read both "//host"
+    and "/\\host" as another site, and drop tabs and newlines before they do.
+    """
+    if not target:
+        return False
+    target = re.sub(r"[\x00-\x20]", "", target)
+    return target.startswith("/") and target[1:2] not in ("/", "\\")
+
+
 def verify_jwt(token):
     if not token:
         current_app.logger.warning("Empty token when verifying JWT")
@@ -83,7 +94,7 @@ def project_creation(tenant, payload, user):
     fw_name = payload.get("framework")
 
     if fw_name == "empty":
-        tenant.create_project(name, user.id, description=description, controls=[])
+        tenant.create_project(name, user.id, None, description=description, controls=[])
         return True
     framework = models.Framework.find_by_name(fw_name, tenant.id)
     if not framework:
@@ -179,7 +190,7 @@ def get_users_from_text(text, resolve_users=False, tenant=None):
     will return a list of found emails (or resolved user objects)
     """
     data = []
-    emails = re.findall("[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}", text)
+    emails = re.findall(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}", text)
     if not resolve_users:
         return emails
     for email in emails:

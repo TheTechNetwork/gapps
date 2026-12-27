@@ -1,6 +1,7 @@
 from functools import wraps
 from flask import request, jsonify, redirect, url_for, flash
 from app.models import *
+from app.utils.misc import is_safe_redirect
 from flask_login import current_user, login_user, logout_user
 
 
@@ -17,7 +18,7 @@ def validate_token_in_header(enc_token):
         return False
     if not user.is_active:
         return False
-    if not user.confirmed:
+    if not user.email_confirmed_at:
         return False
     return user
 
@@ -28,6 +29,8 @@ def is_logged_in(f):
         next_page = request.args.get("next")
         if current_user.is_authenticated:
             flash("You are already logged in", "success")
+            if not is_safe_redirect(next_page):
+                next_page = None
             return redirect(next_page or url_for("main.home"))
         return f(*args, **kws)
 

@@ -2469,6 +2469,14 @@ class Project(db.Model, DateMixin):
         )
         return applicable_controls_count
 
+    def subcontrols(self, as_query=False):
+        _query = ProjectSubControl.query.filter(
+            ProjectSubControl.project_id == self.id
+        )
+        if as_query:
+            return _query
+        return _query.all()
+
     def evidence_groupings(self):
         data = {}
         for sub in self.subcontrols():
@@ -3776,6 +3784,9 @@ class User(db.Model, UserMixin):
         data = misc.verify_jwt(token)
         if data is False:
             return False
+        # Invite and magic link tokens are signed with the same key but have no id
+        if not data.get("id"):
+            return False
         return User.query.get(data["id"])
 
     def generate_auth_token(self, expiration=600):
@@ -4706,7 +4717,8 @@ class Assessment(db.Model, QueryMixin):
         will be marked with access:True
         """
         users = []
-        for user in self.tenant.members.all():
+        for member in self.tenant.members.all():
+            user = member.user
             record = {"id": user.id, "email": user.email, "access": False}
             if self.can_user_be_added_as_a_guest(user):
                 if self.has_guest(user.email):
@@ -4933,7 +4945,7 @@ class Logs(db.Model):
         """
         get_logs(level='error', namespace="my_namespace", meta={"key":"value":"key2":"value2"})
         """
-        _query = Logs.query.order_by(Logs.date_added.desc()).limit(limit)
+        _query = Logs.query.order_by(Logs.date_added.desc())
 
         if id:
             _query = _query.filter(Logs.id == id)
@@ -4963,12 +4975,13 @@ class Logs(db.Model):
             _query = _query.filter(
                 Logs.date_added >= arrow.utcnow().shift(hours=-span).datetime
             )
-        if as_query:
-            return _query
         if as_count:
             return _query.count()
         if paginate:
             return _query.paginate(page=page, per_page=10)
+        _query = _query.limit(limit)
+        if as_query:
+            return _query
         if as_dict:
             return [log.as_dict() for log in _query.all()]
         return _query.all()
