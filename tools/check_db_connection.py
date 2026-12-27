@@ -1,24 +1,23 @@
-import psycopg2
 import os
 
-SQLALCHEMY_DATABASE_URI = os.environ.get("SQLALCHEMY_DATABASE_URI")
+import psycopg
+from sqlalchemy.engine.url import make_url
 
-
-def can_we_connect_to_postgres():
-    try:
-        connection = psycopg2.connect(SQLALCHEMY_DATABASE_URI)
-        connection.close()
-        return True
-    except Exception as e:
-        print(f"[ERROR] {e}".strip())
-        return False
-
+SQLALCHEMY_DATABASE_URI = os.environ.get(
+    "SQLALCHEMY_DATABASE_URI", "postgresql://db1:db1@postgres/db1"
+)
+url = make_url(SQLALCHEMY_DATABASE_URI)
 
 print(
-    f"[INFO] Checking if we can connect to the database server: {SQLALCHEMY_DATABASE_URI}"
+    f"[INFO] Checking if we can connect to the database server: {url.render_as_string()}"
 )
-if not can_we_connect_to_postgres():
-    print(f"[ERROR] Unable to connect to the database server")
+try:
+    psycopg.connect(
+        url.set(drivername="postgresql").render_as_string(hide_password=False),
+        connect_timeout=10,
+    ).close()
+except psycopg.Error as e:
+    print(f"[ERROR] {e}".strip())
+    print("[ERROR] Unable to connect to the database server")
     exit(1)
-print(f"[INFO] Successfully connected to the database server")
-exit(0)
+print("[INFO] Successfully connected to the database server")

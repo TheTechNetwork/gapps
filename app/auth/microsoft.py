@@ -21,6 +21,7 @@ def microsoft_auth(flow):
     nonce = secrets.token_urlsafe(16)
     session["nonce"] = nonce
     session["flow_type"] = flow
+    session["token"] = request.args.get("token")
     redirect_uri = url_for(
         "auth.authorize_with_microsoft",
         _external=True,

@@ -4,7 +4,7 @@ from flask import (
     redirect,
     url_for,
 )
-from flask_login import current_user, logout_user
+from app.utils.login import current_user, logout_user
 from app.utils.decorators import custom_login, login_required, is_logged_in
 from . import auth
 from app.models import *

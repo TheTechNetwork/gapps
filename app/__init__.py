@@ -1,19 +1,13 @@
 from flask import Flask, request, render_template, jsonify
-from flask_sqlalchemy import SQLAlchemy
-from flask_mail import Mail
+from app.utils.db import Database
+from app.utils.login import login
 from config import config
-from flask_migrate import Migrate
-from flask_login import LoginManager
 from authlib.integrations.flask_client import OAuth
 from sqlalchemy import exc
 import logging
 
 
-db = SQLAlchemy()
-migrate = Migrate()
-mail = Mail()
-login = LoginManager()
-login.login_view = "auth.get_login"
+db = Database()
 
 
 def create_app(config_name="default"):
@@ -91,8 +85,6 @@ def configure_models(app):
 
 def configure_extensions(app):
     db.init_app(app)
-    mail.init_app(app)
-    migrate.init_app(app, db)
     login.init_app(app)
     return
 

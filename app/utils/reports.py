@@ -2,7 +2,7 @@ from jinja2 import Environment, FileSystemLoader
 
 # from weasyprint import HTML, CSS
 from flask import current_app
-import arrow
+from datetime import datetime
 import uuid
 import os
 
@@ -20,7 +20,7 @@ class Report:
             "console_url": config["CONSOLE_LINK"],
             "company": project.tenant.name,
             "contact_email": project.tenant.contact_email,
-            "date": arrow.now().strftime("%d %B, %Y"),
+            "date": datetime.now().strftime("%d %B, %Y"),
             "report_title": "Compliance Report",
         }
         return data

@@ -1,12 +1,15 @@
 from flask import current_app, abort
 from app import models, db
-from itsdangerous import (
-    TimedJSONWebSignatureSerializer as Serializer,
-    BadSignature,
-    SignatureExpired,
-)
+from joserfc import jws
+from joserfc.errors import JoseError
+from joserfc.jwk import OctKey
 from sqlalchemy import or_
+import json
 import re
+import time
+
+# The times are in the header, where the tokens of earlier versions have them too
+JWT_REGISTRY = jws.JWSRegistry(algorithms=["HS512"], strict_check_header=False)
 
 
 class Response:
@@ -55,21 +58,36 @@ def verify_jwt(token):
     if not token:
         current_app.logger.warning("Empty token when verifying JWT")
         return False
-    s = Serializer(current_app.config["SECRET_KEY"])
     try:
-        data = s.loads(token)
-    except SignatureExpired:
-        current_app.logger.warning("SignatureExpired while verifying JWT")
+        signed = jws.deserialize_compact(token, get_jwt_key(), registry=JWT_REGISTRY)
+        data = json.loads(signed.payload)
+        expires_at = signed.headers().get("exp")
+    except (JoseError, ValueError):
+        current_app.logger.warning("Bad signature or content while verifying JWT")
         return False
-    except BadSignature:
-        current_app.logger.warning("BadSignature while verifying JWT")
+    if not isinstance(data, dict):
+        return False
+    if expires_at is not None and expires_at < time.time():
+        current_app.logger.warning("Token has expired while verifying JWT")
         return False
     return data
 
 
 def generate_jwt(data={}, expiration=6000):
-    s = Serializer(current_app.config["SECRET_KEY"], expires_in=expiration)
-    return s.dumps(data).decode("utf-8")
+    """
+    expiration: seconds until the token expires, 0 for a token that never does
+    """
+    now = int(time.time())
+    header = {"alg": "HS512", "iat": now}
+    if expiration:
+        header["exp"] = now + expiration
+    return jws.serialize_compact(
+        header, json.dumps(data), get_jwt_key(), registry=JWT_REGISTRY
+    )
+
+
+def get_jwt_key():
+    return OctKey.import_key(current_app.config["SECRET_KEY"])
 
 
 def request_to_json(request):

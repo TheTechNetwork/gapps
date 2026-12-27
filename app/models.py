@@ -1,4 +1,5 @@
 from sqlalchemy import func, distinct, case
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import validates
 from app.utils.mixin_models import (
     DateMixin,
@@ -7,16 +8,15 @@ from app.utils.mixin_models import (
     QueryMixin,
     AuthorizerMixin,
 )
-from flask_login import UserMixin
 from flask import current_app, render_template, abort
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.datastructures import FileStorage
-from datetime import datetime
+from datetime import timedelta
 from sqlalchemy.event import listens_for
-from app import db, login
+from app import db
+from app.utils.login import UserMixin, login
 from uuid import uuid4
-from app.utils import misc
-import arrow
+from app.utils import dates, misc
 import json
 import os
 from string import Formatter
@@ -48,8 +48,8 @@ class Finding(db.Model):
     status = db.Column(db.String(), default="open")
     risk = db.Column(db.Integer(), default=0)
     project_id = db.Column(db.String, db.ForeignKey("projects.id"))
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     @staticmethod
     def get_status_list():
@@ -78,11 +78,11 @@ class VendorFile(db.Model, QueryMixin):
     name = db.Column(db.String())
     description = db.Column(db.String())
     provider = db.Column(db.String(), nullable=False)
-    collected_on = db.Column(db.DateTime, default=datetime.utcnow)
+    collected_on = db.Column(db.DateTime, default=dates.utcnow)
     vendor_id = db.Column(db.String, db.ForeignKey("vendors.id"), nullable=False)
     owner_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=False)
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     def as_dict(self):
         data = {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -140,8 +140,8 @@ class AppHistory(db.Model, QueryMixin):
     icon = db.Column(db.String())
     user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=False)
     app_id = db.Column(db.String, db.ForeignKey("vendor_apps.id"), nullable=False)
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     def as_dict(self):
         data = {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -161,8 +161,8 @@ class VendorHistory(db.Model, QueryMixin):
     icon = db.Column(db.String())
     user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=False)
     vendor_id = db.Column(db.String, db.ForeignKey("vendors.id"), nullable=False)
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     def as_dict(self):
         data = {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -188,8 +188,8 @@ class Form(db.Model, QueryMixin):
     )
     assessment_id = db.Column(db.String)
     tenant_id = db.Column(db.String, db.ForeignKey("tenants.id"), nullable=False)
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     def as_dict(self):
         data = {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -279,8 +279,8 @@ class VendorApp(db.Model, QueryMixin):
     history = db.relationship(
         "AppHistory", backref="app", lazy="dynamic", cascade="all, delete-orphan"
     )
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     VALID_CRITICALITY = ["unknown", "low", "moderate", "high"]
     VALID_REVIEW_STATUS = [
@@ -310,7 +310,7 @@ class VendorApp(db.Model, QueryMixin):
         if not self.last_reviewed:
             data["review_description"] = "never reviewed"
         else:
-            data["last_reviewed"] = arrow.get(self.last_reviewed).format("YYYY-MM-DD")
+            data["last_reviewed"] = dates.iso_day(self.last_reviewed)
 
         data["review_upcoming"] = False
         if data["days_until_next_review_date"] <= 14:
@@ -329,27 +329,18 @@ class VendorApp(db.Model, QueryMixin):
     def days_until_next_review(self, humanize=False):
         next_review_date = self.get_next_review_date()
         if humanize:
-            return arrow.get(next_review_date).humanize(granularity=["day"])
-        return (arrow.get(next_review_date).date() - arrow.utcnow().date()).days
+            return dates.humanize_days(next_review_date)
+        return dates.days_until(next_review_date)
 
     def is_ready_for_review(self, grace_period=7):
-        today = arrow.get(arrow.utcnow().format("YYYY-MM-DD"))
-        future_date = today.shift(days=grace_period)
-        next_review_date = arrow.get(self.get_next_review_date())
-        if future_date >= next_review_date:
-            return True
-        return False
+        return dates.days_until(self.get_next_review_date()) <= grace_period
 
     def get_next_review_date(self):
         if not self.last_reviewed:
-            return arrow.utcnow().format("YYYY-MM-DD")
+            return dates.iso_day(dates.utcnow())
         if not self.review_cycle:
-            return arrow.utcnow().format("YYYY-MM-DD")
-        return (
-            arrow.get(self.last_reviewed)
-            .shift(months=self.review_cycle)
-            .format("YYYY-MM-DD")
-        )
+            return dates.iso_day(dates.utcnow())
+        return dates.iso_day(dates.add_months(self.last_reviewed, self.review_cycle))
 
     @validates("contact_email")
     def _validate_email(self, key, address):
@@ -417,8 +408,8 @@ class Vendor(db.Model, QueryMixin):
     )
     data_class_id = db.Column(db.String, db.ForeignKey("data_class.id"), nullable=True)
     tenant_id = db.Column(db.String, db.ForeignKey("tenants.id"), nullable=False)
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     VALID_CRITICALITY = ["unknown", "low", "moderate", "high"]
     VALID_REVIEW_STATUS = [
@@ -445,7 +436,7 @@ class Vendor(db.Model, QueryMixin):
         if not self.last_reviewed:
             data["review_description"] = "never reviewed"
         else:
-            data["last_reviewed"] = arrow.get(self.last_reviewed).format("YYYY-MM-DD")
+            data["last_reviewed"] = dates.iso_day(self.last_reviewed)
 
         data["review_upcoming"] = False
         if data["days_until_next_review_date"] <= 14:
@@ -471,27 +462,18 @@ class Vendor(db.Model, QueryMixin):
     def days_until_next_review(self, humanize=False):
         next_review_date = self.get_next_review_date()
         if humanize:
-            return arrow.get(next_review_date).humanize(granularity=["day"])
-        return (arrow.get(next_review_date).date() - arrow.utcnow().date()).days
+            return dates.humanize_days(next_review_date)
+        return dates.days_until(next_review_date)
 
     def is_ready_for_review(self, grace_period=7):
-        today = arrow.get(arrow.utcnow().format("YYYY-MM-DD"))
-        future_date = today.shift(days=grace_period)
-        next_review_date = arrow.get(self.get_next_review_date())
-        if future_date >= next_review_date:
-            return True
-        return False
+        return dates.days_until(self.get_next_review_date()) <= grace_period
 
     def get_next_review_date(self):
         if not self.last_reviewed:
-            return arrow.utcnow().format("YYYY-MM-DD")
+            return dates.iso_day(dates.utcnow())
         if not self.review_cycle:
-            return arrow.utcnow().format("YYYY-MM-DD")
-        return (
-            arrow.get(self.last_reviewed)
-            .shift(months=self.review_cycle)
-            .format("YYYY-MM-DD")
-        )
+            return dates.iso_day(dates.utcnow())
+        return dates.iso_day(dates.add_months(self.last_reviewed, self.review_cycle))
 
     @validates("contact_email", "vendor_contact_email")
     def _validate_email(self, key, address):
@@ -534,7 +516,7 @@ class Vendor(db.Model, QueryMixin):
     def get_categories(self):
         records = (
             VendorApp.query.filter(VendorApp.tenant_id == self.tenant_id)
-            .distinct(VendorApp.category)
+            .ext(distinct_on(VendorApp.category))
             .all()
         )
         return [record.category for record in records]
@@ -542,7 +524,7 @@ class Vendor(db.Model, QueryMixin):
     def get_bus(self):
         records = (
             VendorApp.query.filter(VendorApp.tenant_id == self.tenant_id)
-            .distinct(VendorApp.business_unit)
+            .ext(distinct_on(VendorApp.business_unit))
             .all()
         )
         return [record.business_unit for record in records]
@@ -564,7 +546,7 @@ class Vendor(db.Model, QueryMixin):
             abort(422, f"Name already exists: {name}")
 
         if not due_date:
-            due_date = str(arrow.utcnow().shift(days=+30))
+            due_date = dates.utcnow() + timedelta(days=30)
 
         # TODO - update
         assessment = Assessment(
@@ -660,8 +642,8 @@ class DataClass(db.Model, QueryMixin):
     vendors = db.relationship("Vendor", backref="data_class", lazy="dynamic")
     apps = db.relationship("VendorApp", backref="data_class", lazy="dynamic")
     tenant_id = db.Column(db.String, db.ForeignKey("tenants.id"), nullable=False)
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
 
 class Tenant(db.Model, QueryMixin, AuthorizerMixin):
@@ -726,8 +708,8 @@ class Tenant(db.Model, QueryMixin, AuthorizerMixin):
     labels = db.relationship(
         "PolicyLabel", backref="tenant", lazy="dynamic", cascade="all, delete-orphan"
     )
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     VALID_LICENSE = ["trial", "silver", "gold"]
 
@@ -906,6 +888,25 @@ class Tenant(db.Model, QueryMixin, AuthorizerMixin):
         member.roles = new_roles
         db.session.commit()
         return member
+
+    def set_members_for_role(self, role_name, emails, only_role=False):
+        """
+        Gives a role to the members in the list and takes it from all other members
+
+        :param only_role: Replace the other roles of the members in the list
+        """
+        emails = [email.lower() for email in emails]
+        for member in self.members.all():
+            roles = self.get_roles_for_member(member)
+            if member.user.email.lower() in emails:
+                if only_role:
+                    roles = [role_name]
+                elif role_name not in roles:
+                    roles.append(role_name)
+            elif role_name in roles:
+                roles.remove(role_name)
+            self.patch_roles_for_member(member.user, role_names=roles)
+        return True
 
     def remove_member(self, user):
         """
@@ -1405,14 +1406,14 @@ class ProjectEvidence(db.Model, QueryMixin):
     description = db.Column(db.String(), default="Empty description")
     content = db.Column(db.String())
     group = db.Column(db.String(), default="default")
-    collected_on = db.Column(db.DateTime, default=datetime.utcnow)
+    collected_on = db.Column(db.DateTime, default=dates.utcnow)
     file_name = db.Column(db.String())
     file_provider = db.Column(db.String(), default="local")
     owner_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=True)
     project_id = db.Column(db.String, db.ForeignKey("projects.id"))
     tenant_id = db.Column(db.String, db.ForeignKey("tenants.id"))
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     def as_dict(self):
         data = {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -1666,8 +1667,8 @@ class EvidenceAssociation(db.Model):
     evidence_id = db.Column(
         db.String(), db.ForeignKey("project_evidence.id", ondelete="CASCADE")
     )
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     @staticmethod
     def exists(control_id, evidence_id):
@@ -1720,8 +1721,8 @@ class PolicyAssociation(db.Model):
     control_id = db.Column(
         db.String(), db.ForeignKey("controls.id", ondelete="CASCADE")
     )
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
 
 class Framework(db.Model):
@@ -1742,8 +1743,8 @@ class Framework(db.Model):
     controls = db.relationship("Control", backref="framework", lazy="dynamic")
     projects = db.relationship("Project", backref="framework", lazy="dynamic")
     tenant_id = db.Column(db.String, db.ForeignKey("tenants.id"), nullable=True)
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     def as_dict(self):
         data = {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -1816,8 +1817,8 @@ class Policy(db.Model):
     content = db.Column(db.String())
     template = db.Column(db.String())
     tenant_id = db.Column(db.String, db.ForeignKey("tenants.id"), nullable=True)
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     def as_dict(self, include=[]):
         data = {}
@@ -1910,8 +1911,8 @@ class Control(db.Model):
         "ProjectControl", backref="control", lazy="dynamic", cascade="all, delete"
     )
     tenant_id = db.Column(db.String, db.ForeignKey("tenants.id"), nullable=True)
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     def as_dict(self, include=[], with_subcontrols=True):
         data = {}
@@ -2060,8 +2061,8 @@ class SubControl(db.Model):
     project_subcontrols = db.relationship(
         "ProjectSubControl", backref="subcontrol", lazy="dynamic", cascade="all, delete"
     )
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     def as_dict(self, include=[]):
         data = {}
@@ -2084,8 +2085,8 @@ class ProjectMember(db.Model):
         db.String(), db.ForeignKey("projects.id", ondelete="CASCADE")
     )
     access_level = db.Column(db.String(), nullable=False, default="viewer")
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     VALID_ACCESS_LEVELS = ["manager", "contributor", "viewer", "auditor"]
 
@@ -2103,7 +2104,7 @@ class CompletionHistory(db.Model):
     )
     value = db.Column(db.Integer, nullable=False)
     project_id = db.Column(db.String, db.ForeignKey("projects.id"), nullable=False)
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
 
 
 class Project(db.Model, DateMixin):
@@ -2182,8 +2183,8 @@ class Project(db.Model, DateMixin):
     owner_id = db.Column(db.String(), db.ForeignKey("users.id"), nullable=False)
     tenant_id = db.Column(db.String, db.ForeignKey("tenants.id"), nullable=False)
     framework_id = db.Column(db.String, db.ForeignKey("frameworks.id"))
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     def as_dict(self, with_summary=False, with_controls=False, exclude_timely=False):
         # TODO - refactor
@@ -2231,22 +2232,14 @@ class Project(db.Model, DateMixin):
 
         # Convert input data_list into a dictionary for easier lookup
         data_by_date = {
-            arrow.get(item.date_added).date(): item.value for item in data_list
+            dates.parse(item.date_added).date(): item.value for item in data_list
         }
-
-        last_date = arrow.get(data_list[0].date_added).date()
-        start_date = arrow.get(last_date).shift(days=-29).date()
 
         # Initialize the result list
         result = []
         last_valid_value = 0  # Default value if no prior data exists
 
-        # Iterate from start_date to last_date
-        for single_date in arrow.Arrow.range(
-            "day", arrow.get(start_date), arrow.get(last_date)
-        ):
-            current_date = single_date.date()
-
+        for current_date in dates.last_days(data_list[0].date_added, 30):
             if current_date in data_by_date:
                 # Use the value from the data_list if the date exists
                 last_valid_value = data_by_date[current_date]
@@ -2286,7 +2279,7 @@ class Project(db.Model, DateMixin):
         if not self.last_completion_update:
             return True
 
-        time_difference = arrow.now() - arrow.get(self.last_completion_update)
+        time_difference = dates.utcnow() - dates.parse(self.last_completion_update)
 
         return time_difference.days >= 1
 
@@ -2302,7 +2295,7 @@ class Project(db.Model, DateMixin):
             completion = self.completion_progress()
         history = CompletionHistory(value=completion)
         self.completion_history.append(history)
-        self.last_completion_update = arrow.utcnow().format()
+        self.last_completion_update = dates.utcnow()
         db.session.commit()
 
     def get_evidence_folder(self, provider="local"):
@@ -2462,7 +2455,7 @@ class Project(db.Model, DateMixin):
             .having(
                 func.count(ProjectSubControl.id)
                 == func.sum(
-                    case([(ProjectSubControl.is_applicable == True, 1)], else_=0)
+                    case((ProjectSubControl.is_applicable == True, 1), else_=0)
                 )
             )
             .count()
@@ -2599,8 +2592,8 @@ class ProjectPolicyAssociation(db.Model):
     control_id = db.Column(
         db.String(), db.ForeignKey("project_controls.id", ondelete="CASCADE")
     )
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
 
 class ProjectPolicy(db.Model):
@@ -2626,8 +2619,8 @@ class ProjectPolicy(db.Model):
     project_id = db.Column(db.String, db.ForeignKey("projects.id"), nullable=False)
     owner_id = db.Column(db.String(), db.ForeignKey("users.id"))
     reviewer_id = db.Column(db.String(), db.ForeignKey("users.id"))
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     def as_dict(self, include=[]):
         data = {}
@@ -2705,8 +2698,8 @@ class ProjectPolicy(db.Model):
         data = []
         latest = True
         for version in self.versions.order_by(PolicyVersion.version.desc()).all():
-            last_changed = arrow.get(version.date_updated or version.date_added).format(
-                "MMM, YY"
+            last_changed = (version.date_updated or version.date_added).strftime(
+                "%b, %y"
             )
             record = {
                 "version_id": version.id,
@@ -2750,7 +2743,9 @@ class ProjectPolicy(db.Model):
             if not (record := self.get_published_version()):
                 abort(404, "Policy has not been published")
         else:
-            record = self.versions.filter(PolicyVersion.version == version).first()
+            # The version comes from the address as text
+            number = int(version) if str(version).isdecimal() else None
+            record = self.versions.filter(PolicyVersion.version == number).first()
         if not record:
             abort(404, "Version not found")
         if as_dict:
@@ -2790,8 +2785,9 @@ class ProjectPolicy(db.Model):
 
     def remove_control(self, id):
         if self.has_control(id):
-            pa = ProjectPolicyAssociation(policy_id=self.id, control_id=id)
-            db.session.delete(pa)
+            ProjectPolicyAssociation.query.filter_by(
+                policy_id=self.id, control_id=id
+            ).delete()
             db.session.commit()
         return True
 
@@ -2846,8 +2842,8 @@ class PolicyVersion(db.Model):
     policy_id = db.Column(
         db.String, db.ForeignKey("project_policies.id", ondelete="CASCADE"), nullable=False
     )
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     VALID_STATUSES = ["draft", "in_review", "ready"]
 
@@ -2908,8 +2904,8 @@ class ProjectControl(db.Model, ControlMixin):
     )
     project_id = db.Column(db.String, db.ForeignKey("projects.id"), nullable=False)
     control_id = db.Column(db.String, db.ForeignKey("controls.id"), nullable=False)
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     VALID_REVIEW_STATUS = ["infosec action", "ready for auditor", "complete"]
 
@@ -3029,8 +3025,8 @@ class AuditorFeedback(db.Model):
     )
     relates_to = db.Column(db.String, db.ForeignKey("project_subcontrols.id"))
     risk_relation = db.Column(db.String, db.ForeignKey("risk_register.id"))
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     def as_dict(self):
         data = {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -3069,8 +3065,8 @@ class SubControlComment(db.Model):
     subcontrol_id = db.Column(
         db.String, db.ForeignKey("project_subcontrols.id"), nullable=False
     )
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     def as_dict(self):
         data = {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -3091,8 +3087,8 @@ class ControlComment(db.Model):
     control_id = db.Column(
         db.String, db.ForeignKey("project_controls.id"), nullable=False
     )
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     def as_dict(self):
         data = {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -3111,8 +3107,8 @@ class ProjectComment(db.Model):
     message = db.Column(db.String())
     owner_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=False)
     project_id = db.Column(db.String, db.ForeignKey("projects.id"), nullable=False)
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     def as_dict(self):
         data = {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -3132,8 +3128,8 @@ class RiskComment(db.Model):
     owner_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=False)
     risk_id = db.Column(db.String, db.ForeignKey("risk_register.id"), nullable=False)
     tenant_id = db.Column(db.String, db.ForeignKey("tenants.id"), nullable=False)
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     def as_dict(self):
         data = {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -3173,8 +3169,8 @@ class RiskRegister(db.Model):
     vendor_id = db.Column(db.String, db.ForeignKey("vendors.id"), nullable=True)
     project_id = db.Column(db.String, db.ForeignKey("projects.id"), nullable=True)
     tenant_id = db.Column(db.String, db.ForeignKey("tenants.id"), nullable=False)
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     ALLOWED_RISKS = ["unknown", "low", "moderate", "high", "critical"]
     ALLOWED_PRIORITY = ["unknown", "low", "moderate", "high"]
@@ -3183,8 +3179,7 @@ class RiskRegister(db.Model):
     def as_dict(self):
         data = {c.name: getattr(self, c.name) for c in self.__table__.columns}
         data["scope"] = "tenant"
-        parsed_date = arrow.get(self.date_added)
-        data["created_at"] = parsed_date.format("MMM D, YYYY")
+        data["created_at"] = f"{self.date_added:%b} {self.date_added.day}, {self.date_added.year}"
         if self.project_id:
             data["scope"] = "project"
             data["project"] = Project.query.get(self.project_id).name
@@ -3307,8 +3302,8 @@ class ProjectSubControl(db.Model, SubControlMixin):
         db.String, db.ForeignKey("project_controls.id"), nullable=False
     )
     project_id = db.Column(db.String, db.ForeignKey("projects.id"), nullable=False)
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     @property
     def project(self):
@@ -3576,8 +3571,8 @@ class User(db.Model, UserMixin):
     memberships = db.relationship("TenantMember", backref="user", lazy="dynamic")
     projects = db.relationship("Project", backref="user", lazy="dynamic")
     assessments = db.relationship("AssessmentGuest", backref="user", lazy="dynamic")
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     VALID_LICENSE = ["trial", "silver", "gold"]
 
@@ -3670,7 +3665,7 @@ class User(db.Model, UserMixin):
 
         email_confirmed_at = None
         if confirmed:
-            email_confirmed_at = datetime.utcnow()
+            email_confirmed_at = dates.utcnow()
         if not username:
             username = f'{email.split("@")[0]}_{randrange(100, 1000)}'
 
@@ -3900,13 +3895,13 @@ class User(db.Model, UserMixin):
 
         self.password = generate_password_hash(password)
         if set_pwd_change:
-            self.last_password_change = str(datetime.utcnow())
+            self.last_password_change = dates.utcnow()
 
     def check_password(self, password):
         return check_password_hash(self.password, password)
 
     def set_confirmation(self):
-        self.email_confirmed_at = str(arrow.utcnow())
+        self.email_confirmed_at = dates.utcnow()
 
 
 class PolicyLabel(db.Model):
@@ -3921,8 +3916,8 @@ class PolicyLabel(db.Model):
     value = db.Column(db.String(), nullable=False)
     owner_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=False)
     tenant_id = db.Column(db.String, db.ForeignKey("tenants.id"), nullable=False)
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     def as_dict(self):
         data = {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -3947,8 +3942,8 @@ class Tag(db.Model):
     name = db.Column(db.String())
     color = db.Column(db.String(), default="blue")
     tenant_id = db.Column(db.String, db.ForeignKey("tenants.id"), nullable=False)
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -3987,8 +3982,8 @@ class AssessmentGuest(db.Model):
         db.String, db.ForeignKey("assessments.id"), nullable=False
     )
     user_id = db.Column(db.String, db.ForeignKey("users.id"), nullable=False)
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
 
 class FormItemMessage(db.Model, QueryMixin):
@@ -4003,8 +3998,8 @@ class FormItemMessage(db.Model, QueryMixin):
     owner_id = db.Column(db.String(), db.ForeignKey("users.id"))
     is_vendor = db.Column(db.Boolean, default=False)
     item_id = db.Column(db.String, db.ForeignKey("form_items.id"), nullable=False)
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     def as_dict(self):
         data = {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -4061,8 +4056,8 @@ class FormItem(db.Model, QueryMixin, DateMixin):
 
     responder_id = db.Column(db.String(), db.ForeignKey("users.id"))
     section_id = db.Column(db.String, db.ForeignKey("form_sections.id"), nullable=False)
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     VALID_REVIEW_STATUS = [
         "pending",
@@ -4106,10 +4101,10 @@ class FormItem(db.Model, QueryMixin, DateMixin):
     def days_until_remediation_due_date(self, humanize=False):
         if not self.remediation_due_date:
             return 0
-        due_date = arrow.get(self.remediation_due_date).format("YYYY-MM-DD")
+        due_date = dates.iso_day(self.remediation_due_date)
         if humanize:
-            return arrow.get(due_date).humanize(granularity=["day"])
-        return (arrow.get(due_date).date() - arrow.utcnow().date()).days
+            return dates.humanize_days(due_date)
+        return dates.days_until(due_date)
 
     def update_review_status(self, status):
         if status not in self.VALID_REVIEW_STATUS:
@@ -4263,8 +4258,8 @@ class FormSection(db.Model, QueryMixin):
         cascade="all, delete-orphan",
     )
     form_id = db.Column(db.String, db.ForeignKey("forms.id"), nullable=False)
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     def as_dict(self, edit_mode=True):
         data = {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -4346,9 +4341,9 @@ class Assessment(db.Model, QueryMixin):
     vendor_id = db.Column(db.String, db.ForeignKey("vendors.id"), nullable=True)
     owner_id = db.Column(db.String(), db.ForeignKey("users.id"), nullable=False)
     tenant_id = db.Column(db.String, db.ForeignKey("tenants.id"), nullable=False)
-    due_before = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    due_before = db.Column(db.DateTime, default=dates.utcnow, nullable=False)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     VALID_REVIEW_STATUS = [
         "new",
@@ -4372,7 +4367,7 @@ class Assessment(db.Model, QueryMixin):
         data["days_until_due_date"] = days_until_due_date
         data["due_date_upcoming"] = False
         data["past_due"] = False
-        data["due_date"] = arrow.get(self.due_before).format("YYYY-MM-DD")
+        data["due_date"] = dates.iso_day(self.due_before)
         if days_until_due_date <= 14 and not data["is_review_complete"]:
             data["due_date_upcoming"] = True
         if days_until_due_date <= 0 and not data["is_review_complete"]:
@@ -4601,8 +4596,8 @@ class Assessment(db.Model, QueryMixin):
         if not self.due_before:
             return 0
         if humanize:
-            return arrow.get(self.due_before).humanize(granularity=["day"])
-        return (arrow.get(self.due_before).date() - arrow.utcnow().date()).days
+            return dates.humanize_days(self.due_before)
+        return dates.days_until(self.due_before)
 
     @validates("status")
     def _validate_status(self, key, value):
@@ -4807,8 +4802,8 @@ class ConfigStore(db.Model):
     )
     key = db.Column(db.String())
     value = db.Column(db.String())
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     def as_dict(self):
         return {c.name: getattr(self, c.name) for c in self.__table__.columns}
@@ -4846,8 +4841,8 @@ class Logs(db.Model):
     meta = db.Column(db.JSON(), default={})
     user_id = db.Column(db.String(), db.ForeignKey("users.id"), nullable=True)
     tenant_id = db.Column(db.String(), db.ForeignKey("tenants.id"), nullable=True)
-    date_added = db.Column(db.DateTime, default=datetime.utcnow)
-    date_updated = db.Column(db.DateTime, onupdate=datetime.utcnow)
+    date_added = db.Column(db.DateTime, default=dates.utcnow)
+    date_updated = db.Column(db.DateTime, onupdate=dates.utcnow)
 
     """
     """
@@ -4861,7 +4856,7 @@ class Logs(db.Model):
         return data
 
     def as_readable(self):
-        formatted_date = arrow.get(self.date_added).format("YYYY-MM-DD HH:mm:ss")
+        formatted_date = self.date_added.strftime("%Y-%m-%d %H:%M:%S")
         user_str = f"User:{self.user_id}" if self.user_id else "User:N/A"
         tenant_str = f"Tenant:{self.tenant_id}" if self.tenant_id else "Tenant:N/A"
         level_str = f"{self.level.upper()}"
@@ -4973,12 +4968,12 @@ class Logs(db.Model):
                 _query = _query.filter(Logs.meta.op("->>")(key) == value)
         if span:
             _query = _query.filter(
-                Logs.date_added >= arrow.utcnow().shift(hours=-span).datetime
+                Logs.date_added >= dates.utcnow() - timedelta(hours=span)
             )
         if as_count:
             return _query.count()
         if paginate:
-            return _query.paginate(page=page, per_page=10)
+            return _query.limit(10).offset((page - 1) * 10).all()
         _query = _query.limit(limit)
         if as_query:
             return _query
