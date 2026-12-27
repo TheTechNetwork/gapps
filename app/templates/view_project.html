@@ -5940,7 +5940,7 @@ function project(){
 		},
 		initControlNotesEditor: function() {
 			let selector = "controlNotesEditorDiv"
-			tinymce.EditorManager.execCommand('mceRemoveEditor', true, selector);
+			hugerte.EditorManager.execCommand('mceRemoveEditor', true, selector);
 
 			console.log("Trying to create editor:"+selector)
 			let readOnly = false;
@@ -5953,7 +5953,7 @@ function project(){
 				editor.setContent(this.selectedControl.notes ?? "");
 			  });
 			};
-			tinymce.init(config);
+			hugerte.init(config);
 		},
 		changeControlTab: function(tab) {
 		  // change the tab inside the selected control in the modal

@@ -1,13 +1,13 @@
 {% extends "layouts/empty.html" %}
 
 {%block head%}
-<script src="https://cdn.jsdelivr.net/npm/tinymce@8.12.0/tinymce.min.js" integrity="sha384-fiA6qMez8uLDL9CJzDiR6RywYnm1AOHScoMygk4yVI2kX1LwKTGfy8/5HjekZsgy" crossorigin="anonymous"></script>
-    <script src="{{ url_for('static', filename='js/tinymce-variable.js') }}"></script>
+<script src="https://cdn.jsdelivr.net/npm/hugerte@1.0.15/hugerte.min.js" integrity="sha384-++SBz4ZNK6+Er6qC5+W/sGHuQz3OyR3PhHhoSCvXxuGruy5NYAaN4rkRfyZ1ne4o" crossorigin="anonymous"></script>
+    <script src="{{ url_for('static', filename='js/hugerte-variable.js') }}"></script>
 <style>
-.tox-tinymce {
+.tox-hugerte {
     border: 0px !important;
 }
-.tox:not(.tox-tinymce-inline) .tox-editor-header {
+.tox:not(.tox-hugerte-inline) .tox-editor-header {
     padding: 0px !important;
 }
 .tox-statusbar {
@@ -676,7 +676,7 @@
             editPolicy: {},
             projectUsers:[],
 
-            // Initialize the TinyMCE editor
+            // Initialize the HugeRTE editor
             init() {
                 this.initEditor()
                 this.getTenantPolicies()
@@ -987,9 +987,8 @@
               );
             },
             initEditor() {
-                editor = tinymce.init({
+                editor = hugerte.init({
                     selector: '#default',
-                    license_key: 'gpl',
                     highlight_on_focus: false,
                     custom_undo_redo_levels: 10,
                     promotion: false,
@@ -1038,7 +1037,7 @@
                         });
 
 
-                        tinymce.PluginManager.add('customCommands', function (editor) {
+                        hugerte.PluginManager.add('customCommands', function (editor) {
                             editor.addCommand('customHighlight', function () {
                                 content = `
                                     <div class="card p-6 rounded-md bg-base-300">
@@ -1051,7 +1050,7 @@
                                 editor.execCommand('mceInsertContent', false, content);
                             });
                         })
-                        tinymce.PluginManager.add('slashcommands', function (editor) {
+                        hugerte.PluginManager.add('slashcommands', function (editor) {
                             var insertActions = [
                                 {
                                     text: 'Heading 1',
@@ -1379,18 +1378,18 @@
                     }
                   }
             },
-            // Apply the TinyMCE command
+            // Apply the HugeRTE command
             applyFs() {
                 if (this.editor) {
                     this.editorConfig["fs"] = !this.editorConfig["fs"]
-                    this.editor.dom.addStyle("body#tinymce { padding-left: 20px; padding-right: 100px; }");
+                    this.editor.dom.addStyle("body#hugerte { padding-left: 20px; padding-right: 100px; }");
 
                     this.editor.execCommand('mceFullScreen');
                 }
             },
             applyHeader(value, dnt=false) {
                 //this.editor.execCommand('mceToggleFormat', false, 'pre');
-                //tinymce.activeEditor.execCommand('mceToggleFormat', false, 'blockquote');
+                //hugerte.activeEditor.execCommand('mceToggleFormat', false, 'blockquote');
 
                 if (this.editor) {
                     if (dnt) {

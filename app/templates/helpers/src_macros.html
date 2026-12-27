@@ -29,9 +29,9 @@
 
   {% endif %}
   {% if editor %}
-    <script src="https://cdn.jsdelivr.net/npm/tinymce@8.12.0/tinymce.min.js" integrity="sha384-fiA6qMez8uLDL9CJzDiR6RywYnm1AOHScoMygk4yVI2kX1LwKTGfy8/5HjekZsgy" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/hugerte@1.0.15/hugerte.min.js" integrity="sha384-++SBz4ZNK6+Er6qC5+W/sGHuQz3OyR3PhHhoSCvXxuGruy5NYAaN4rkRfyZ1ne4o" crossorigin="anonymous"></script>
     <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='css/tiny_custom.css') }}"/>
-    <script src="{{ url_for('static', filename='js/tinymce-variable.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/hugerte-variable.js') }}"></script>
   {% endif %}
   {% if confetti %}
     <script src="https://cdn.jsdelivr.net/npm/@tsparticles/confetti@4.6.0/tsparticles.confetti.bundle.min.js" integrity="sha384-8r0mwtseSdWVDVBeNRoAG3um23+IUzQ1OZKvG0BdXNUOJLHcDR8bGe+ywV+/69X8" crossorigin="anonymous"></script>

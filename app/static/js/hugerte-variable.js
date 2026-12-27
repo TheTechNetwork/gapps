@@ -1,11 +1,11 @@
 /*
-TinyMCE plugin that shows template variables such as {organization} as labels
+HugeRTE plugin that shows template variables such as {organization} as labels
 and turns them back into plain text when the content is read. It replaces the
 unmaintained tinymce-variable package.
 
 Options: variable_mapper (object of name to label), variable_prefix, variable_suffix
 */
-tinymce.PluginManager.add('variable', (editor) => {
+hugerte.PluginManager.add('variable', (editor) => {
   const attribute = 'data-original-variable';
 
   editor.options.register('variable_mapper', { processor: 'object', default: {} });

@@ -130,11 +130,10 @@ function getModalFields(tableHeaders={}) {
     return headers
 }
 
-// TinyMCE config
+// HugeRTE config
 function getEditorConfig(selector, readOnly=false) {
     let defaultConfig = {
         selector: selector,
-        license_key: 'gpl',
         statusbar: false,
         promotion: false,
         content_css: "/static/css/tiny_custom.css"
