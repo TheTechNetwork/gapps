@@ -50,13 +50,19 @@ The database and the uploaded evidence are kept in Docker volumes. Older version
 docker exec postgres pg_dump -U db1 -d db1 -Fc > gapps.dump
 docker cp app:/app/app/files/evidence ./evidence
 ```
-Then restore them into the new containers:
+If the old installation used other values than `db1`, use those in the commands here. Postgres 18 can't read the data folder of an older version, so the dump is the only way to move the data. Then restore them into the new containers:
 ```
 docker compose up -d postgres
 docker exec -i postgres pg_restore -U db1 -d db1 < gapps.dump
 docker compose up -d --build
 docker cp ./evidence/. app:/app/app/files/evidence
 ```
+
+Also when you update:
+- The old default for `SECRET_KEY` was public. With a new key, everyone has to sign in again and create new API tokens.
+- Postgres only accepts connections from the same machine now.
+- `MIGRATE=yes` now really changes the database. It used to mark the migrations as done without running them.
+- `manage.py` no longer has `import`, `runserver` and `shell`.
 
 
 ### FAQ
@@ -89,6 +95,12 @@ export POSTGRES_DB=${POSTGRES_DB:-db1}
 export SQLALCHEMY_DATABASE_URI="postgresql://db1:db1@postgres/db1"
 ```
 
+##### Other settings, such as mail and file storage
+
+[config.py](config.py) lists all settings. Docker Compose only passes on the ones in `docker-compose.yml`. To use others, such as `MAIL_USERNAME` or `STORAGE_METHOD`, put them in `.env` and uncomment the two `env_file` lines of the `app` service.
+
+Mail over STARTTLS now checks the certificate of the mail server. If yours is self-signed, set `SSL_CERT_FILE` to a file inside the container that holds its certificate.
+
 ##### Resetting the database
 When starting Gapps for the first time, it will automatically create the database models. If you want to reset the data (e.g. delete all data), you can set the `RESET_DB` env variable such as `export RESET_DB=yes`.
 
@@ -119,24 +131,24 @@ pytest
 ```
 
 ##### Running with Docker Desktop
-1. Download the [docker-compose.yml](https://github.com/bmarsh9/gapps/blob/main/docker-compose.yml) file
-2. Open up a elevated command prompt and change directories (cd) to where the docker-compose.yml file was downloaded (likely Downloads)
+1. Download or clone this repository. The image is built from it, so the compose file alone is not enough
+2. Open a command prompt in that folder
 3. Set `SECRET_KEY` as described under Getting Started
-4. Run `docker compose up`
+4. Run `docker compose up --build`
 
 ##### View env variables for debugging
 ```
-docker exec -e ONESHOT=yes gapps env
+docker exec app env
 ```
 
 ##### Perform database migration
 ```
-docker exec -e INIT_MIGRATE=yes -e MIGRATE=yes -e ONESHOT=yes gapps bash run.sh
+docker exec -e INIT_MIGRATE=yes -e MIGRATE=yes -e ONESHOT=yes app bash run.sh
 ```
 **OR**
 ```
-docker-compose up -d
-docker exec -it gapps bash
+docker compose up -d
+docker exec -it app bash
 python3 manage.py db init
 python3 manage.py db migrate
 python3 manage.py db upgrade
@@ -147,16 +159,17 @@ exit
 
 Warning - this will delete all data in the database!  
 ```
-docker exec -it gapps bash
+docker exec -it app bash
 python3 tools/check_db_connection.py
 python3 tools/check_db_models.py
 python3 manage.py init_db
 ```
 
 ##### Upgrading versions
-1.) Edit `docker-compose.yml` file with the desired version from [Docker Hub](https://hub.docker.com/r/bmarsh13/gapps/tags). Anywhere you see the old version in the compose file (should be 4 instances), update it with the desired version. (e.g. bmarsh13/gapps:3.3.9 -> bmarsh13/gapps:3.4.0)  
-2.) `docker-compose up -d`  
-3.) [Perform database migration](https://github.com/bmarsh9/gapps#perform-database-migration) if neccesary 
+1. Save the database and the evidence, as described under [Getting Started](#getting-started)
+2. `git pull`
+3. `docker compose up -d --build`
+4. [Perform database migration](#perform-database-migration) if necessary
 
 ##### Loading new frameworks into Gapps
 
@@ -199,16 +212,15 @@ Next, save the above JSON format into a file (such as `my_framework.json` but it
 
 ##### Building and pushing
 ```
-docker build -t gapps:3.4.3 .
-docker tag gapps:3.4.3 bmarsh13/gapps:3.4.3
-docker push bmarsh13/gapps:3.4.3
+docker build -t <registry>/gapps:<version> .
+docker push <registry>/gapps:<version>
 ```
 
 ##### API Authentication
 
 You can generate an API token by viewing the following route in your browsers
 ```
-# Create token that expires in 15 minutes
+# Create token that expires in 10 minutes
 <gapps-host>/api/v1/token
 
 # Create token that expires in 30 seconds
