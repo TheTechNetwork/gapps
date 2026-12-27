@@ -1,10 +1,10 @@
 from app import db
 from flask import current_app
-from sqlalchemy.ext.declarative import declared_attr
+from sqlalchemy.orm import declared_attr
 from functools import partial
 from app.utils.authorizer import Authorizer
 from sqlalchemy import func
-import arrow
+from app.utils import dates
 
 
 class ControlMixin(object):
@@ -423,10 +423,10 @@ class DateMixin(object):
     __table_args__ = {"extend_existing": True}
 
     def humanize_date(self, date):
-        return arrow.get(date).humanize()
+        return dates.humanize(date)
 
     def simple_date(self, date):
-        return arrow.get(date).format("MM/DD/YYYY")
+        return dates.us_day(date)
 
 
 class QueryMixin(object):

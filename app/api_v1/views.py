@@ -8,7 +8,7 @@ from flask import (
 )
 from . import api
 from app import models, db
-from flask_login import current_user
+from app.utils.login import current_user
 from app.utils.decorators import login_required
 from app.utils.misc import project_creation, get_users_from_text
 from sqlalchemy import func

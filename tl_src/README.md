@@ -1,9 +1,8 @@
 
 ### Install
 ```
-nvm install v18.19.0
-nvm use v18.19.0
-npm i -D daisyui@latest
-npm install -D @tailwindcss/typography
+nvm install 24
+nvm use 24
+npm ci
 npx tailwindcss -i main.css -o ../app/static/css/main.css
 ```

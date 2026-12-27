@@ -6,7 +6,7 @@ from flask import (
 )
 from . import main
 from app.models import *
-from flask_login import current_user
+from app.utils.login import current_user
 from app.utils.decorators import login_required
 from app.models import Role, Logs
 from app.utils.authorizer import Authorizer

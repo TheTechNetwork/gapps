@@ -1,17 +1,26 @@
+from email.message import EmailMessage
 from threading import Thread
 from flask import current_app
-from flask_mail import Message
-from app import mail
 import smtplib
+import ssl
 
 
-def send_async_email(app, msg):
-    with app.app_context():
-        try:
-            mail.send(msg)
-            current_app.logger.debug("Email sent successfully")
-        except smtplib.SMTPException as e:
-            current_app.logger.error(f"Failed to send email:{e}")
+def deliver(app, msg):
+    """Returns True if the mail server accepted the message"""
+    config = app.config
+    try:
+        with smtplib.SMTP(config["MAIL_SERVER"], config["MAIL_PORT"], timeout=30) as s:
+            s.set_debuglevel(int(config["MAIL_DEBUG"]))
+            if config["MAIL_USE_TLS"]:
+                s.starttls(context=ssl.create_default_context())
+            if config["MAIL_USERNAME"] and config["MAIL_PASSWORD"]:
+                s.login(config["MAIL_USERNAME"], config["MAIL_PASSWORD"])
+            s.send_message(msg)
+    except (smtplib.SMTPException, OSError) as e:
+        app.logger.error(f"Failed to send email: {e}")
+        return False
+    app.logger.debug("Email sent successfully")
+    return True
 
 
 def send_email(subject, recipients, text_body, html_body, async_send=True):
@@ -20,19 +29,14 @@ def send_email(subject, recipients, text_body, html_body, async_send=True):
         current_app.logger.warning("MAIL_DEFAULT_SENDER not set - using MAIL_USERNAME")
         sender = current_app.config["MAIL_USERNAME"]
 
-    msg = Message(subject, sender=sender, recipients=recipients)
-    msg.body = text_body
-    msg.html = html_body
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = sender
+    msg["To"] = ", ".join(recipients)
+    msg.set_content(text_body)
+    msg.add_alternative(html_body, subtype="html")
 
-    try:
-        if async_send:
-            Thread(
-                target=send_async_email, args=(current_app._get_current_object(), msg)
-            ).start()
-        else:
-            mail.send(msg)
-            current_app.logger.debug("Email sent successfully (sync)")
-            return True
-    except smtplib.SMTPException as e:
-        current_app.logger.error(f"Failed to send email (sync): {e}")
-        return False
+    app = current_app._get_current_object()
+    if not async_send:
+        return deliver(app, msg)
+    Thread(target=deliver, args=(app, msg)).start()

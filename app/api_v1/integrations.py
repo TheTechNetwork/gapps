@@ -6,7 +6,7 @@ from . import api
 from app.utils.decorators import login_required
 from app.utils.integrations import api_get, api_post, api_put, api_delete
 from app.utils.authorizer import Authorizer
-from flask_login import current_user
+from app.utils.login import current_user
 
 # -------------------------
 # Integration Endpoints

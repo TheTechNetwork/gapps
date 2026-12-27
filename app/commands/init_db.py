@@ -1,47 +1,6 @@
 from flask import current_app
-from flask_script import Command
-from flask_migrate import Migrate
-from alembic import command
 from app.models import *
 from app import db
-
-
-class InitDbCommand(Command):
-    """Initialize the database."""
-
-    def run(self):
-        init_db()
-        print("[INFO] Database has been initialized.")
-
-
-class CreateDbCommand(Command):
-    """Migrate the database."""
-
-    def run(self):
-        create_db()
-        print("[INFO] Database has been created.")
-
-
-class MigrateDbCommand(Command):
-    """Migrate the database."""
-
-    def run(self):
-        migrate_db()
-        print("[INFO] Database has been migrated.")
-
-
-class DataImportCommand(Command):
-    """Perform data import tasks"""
-
-    def run(self):
-        raise ValueError("Not implemented")
-
-
-class ForceDropTablesCommand(Command):
-    """Force Drop all tables in the database"""
-
-    def run(self):
-        force_drop_all_tables()
 
 
 def init_db():
@@ -57,12 +16,6 @@ def create_db():
     db.create_all()
     create_default_users()
     create_default_roles()
-
-
-def migrate_db():
-    """Migrate the database."""
-    config = Migrate(current_app, db).get_config()
-    command.upgrade(config, "head")
 
 
 def create_default_users():
@@ -95,6 +48,7 @@ def create_default_roles():
 
 
 def force_drop_all_tables():
+    """Drop all tables, including the ones that are not in the models"""
     meta = db.metadata
     meta.reflect(bind=db.engine)
     meta.drop_all(bind=db.engine)

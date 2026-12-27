@@ -130,7 +130,7 @@ function getModalFields(tableHeaders={}) {
     return headers
 }
 
-// TinyMCE config
+// HugeRTE config
 function getEditorConfig(selector, readOnly=false) {
     let defaultConfig = {
         selector: selector,

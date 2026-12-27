@@ -8,12 +8,12 @@ from flask import (
 )
 from . import api
 from app import models, db
-from flask_login import current_user
+from app.utils import dates
+from app.utils.login import current_user
 from app.utils.decorators import login_required
 from app.email import send_email
 from app.utils.authorizer import Authorizer
 from app.utils import misc
-import arrow
 
 
 """
@@ -158,7 +158,7 @@ def update_user(uid):
         user.tenant_limit = int(data.get("tenant_limit"))
 
     if data.get("email_confirmed") is True and not current_user.email_confirmed_at:
-        user.email_confirmed_at = str(arrow.utcnow)
+        user.email_confirmed_at = dates.utcnow()
 
     if data.get("email_confirmed") is False:
         user.email_confirmed_at = None
@@ -192,7 +192,7 @@ def verify_user_confirmation(id):
     if data.get("code", "").strip() != result["extra"]["user"].email_confirm_code:
         abort(403, "Invalid confirmation code")
 
-    result["extra"]["user"].email_confirmed_at = str(arrow.utcnow())
+    result["extra"]["user"].email_confirmed_at = dates.utcnow()
     db.session.commit()
     return jsonify({"message": "ok"})
 

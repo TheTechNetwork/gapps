@@ -14,7 +14,7 @@
     background: #707070 !important;
 
 }
-.tox .tox-tbtn--bespoke, .tox:not(.tox-tinymce-inline) .tox-editor-header, .tox .tox-toolbar-overlord, .tox .tox-menubar, .tox .tox-toolbar{
+.tox .tox-tbtn--bespoke, .tox:not(.tox-hugerte-inline) .tox-editor-header, .tox .tox-toolbar-overlord, .tox .tox-menubar, .tox .tox-toolbar{
     background: #292929 !important;
     color: white;
 }
@@ -27,7 +27,7 @@
 .tox .tox-tbtn--bespoke .tox-tbtn__select-label, .tox .tox-mbtn {
     color: #ffffff6b !important;
 }
-.tox-tinymce {
+.tox-hugerte {
   border: 1px solid rgba(0, 0, 0, 0.4) !important;
 }
 

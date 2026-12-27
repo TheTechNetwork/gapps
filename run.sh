@@ -35,7 +35,7 @@ check_migration() {
 
     if [ "$MIGRATE" == "yes" ]; then
         echo "[INFO] Running database migrations"
-        python3 manage.py db migrate && python3 manage.py db stamp head
+        python3 manage.py db migrate
         python3 manage.py db upgrade
     fi
 }

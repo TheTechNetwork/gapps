@@ -1,12 +1,15 @@
 from flask import current_app, abort
 from app import models, db
-from itsdangerous import (
-    TimedJSONWebSignatureSerializer as Serializer,
-    BadSignature,
-    SignatureExpired,
-)
+from joserfc import jws
+from joserfc.errors import JoseError
+from joserfc.jwk import OctKey
 from sqlalchemy import or_
+import json
 import re
+import time
+
+# The times are in the header, where the tokens of earlier versions have them too
+JWT_REGISTRY = jws.JWSRegistry(algorithms=["HS512"], strict_check_header=False)
 
 
 class Response:
@@ -40,25 +43,51 @@ def perform_pwd_checks(password, password_two=None):
     return True
 
 
+def is_safe_redirect(target):
+    """
+    Only follow "next" links that stay on this site. Browsers read both "//host"
+    and "/\\host" as another site, and drop tabs and newlines before they do.
+    """
+    if not target:
+        return False
+    target = re.sub(r"[\x00-\x20]", "", target)
+    return target.startswith("/") and target[1:2] not in ("/", "\\")
+
+
 def verify_jwt(token):
     if not token:
         current_app.logger.warning("Empty token when verifying JWT")
         return False
-    s = Serializer(current_app.config["SECRET_KEY"])
     try:
-        data = s.loads(token)
-    except SignatureExpired:
-        current_app.logger.warning("SignatureExpired while verifying JWT")
+        signed = jws.deserialize_compact(token, get_jwt_key(), registry=JWT_REGISTRY)
+        data = json.loads(signed.payload)
+        expires_at = signed.headers().get("exp")
+    except (JoseError, ValueError):
+        current_app.logger.warning("Bad signature or content while verifying JWT")
         return False
-    except BadSignature:
-        current_app.logger.warning("BadSignature while verifying JWT")
+    if not isinstance(data, dict):
+        return False
+    if expires_at is not None and expires_at < time.time():
+        current_app.logger.warning("Token has expired while verifying JWT")
         return False
     return data
 
 
 def generate_jwt(data={}, expiration=6000):
-    s = Serializer(current_app.config["SECRET_KEY"], expires_in=expiration)
-    return s.dumps(data).decode("utf-8")
+    """
+    expiration: seconds until the token expires, 0 for a token that never does
+    """
+    now = int(time.time())
+    header = {"alg": "HS512", "iat": now}
+    if expiration:
+        header["exp"] = now + expiration
+    return jws.serialize_compact(
+        header, json.dumps(data), get_jwt_key(), registry=JWT_REGISTRY
+    )
+
+
+def get_jwt_key():
+    return OctKey.import_key(current_app.config["SECRET_KEY"])
 
 
 def request_to_json(request):
@@ -83,7 +112,7 @@ def project_creation(tenant, payload, user):
     fw_name = payload.get("framework")
 
     if fw_name == "empty":
-        tenant.create_project(name, user.id, description=description, controls=[])
+        tenant.create_project(name, user.id, None, description=description, controls=[])
         return True
     framework = models.Framework.find_by_name(fw_name, tenant.id)
     if not framework:
@@ -179,7 +208,7 @@ def get_users_from_text(text, resolve_users=False, tenant=None):
     will return a list of found emails (or resolved user objects)
     """
     data = []
-    emails = re.findall("[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}", text)
+    emails = re.findall(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}", text)
     if not resolve_users:
         return emails
     for email in emails:

@@ -61,7 +61,7 @@ function policy() {
     return {
         init() {
             this.getPolicy()
-            editor = tinymce.init({
+            editor = hugerte.init({
               selector: 'textarea#default',
               content_css: "{{ url_for('static', filename='css/tiny_custom.css') }}",
               promotion: false,
@@ -93,7 +93,7 @@ function policy() {
           }
         },
         updatePolicy: function() {
-            let content = tinymce.get("default").getContent();
+            let content = hugerte.get("default").getContent();
             let payload = {
               "template":content,
               "content":content,

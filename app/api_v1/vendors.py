@@ -4,7 +4,7 @@ from flask import (
 )
 from . import api
 from app.models import *
-from flask_login import current_user
+from app.utils.login import current_user
 from app.utils.authorizer import Authorizer
 from app.utils.decorators import login_required
 
@@ -236,7 +236,6 @@ def update_risk(tid, rid):
     risk = result["extra"]["risk"]
 
     # Update the risk using the model's update method
-    print(data)
     risk.update(**data)
 
     # Add audit log entry
@@ -267,18 +266,7 @@ def set_risk_managers_for_tenant(id):
     tenant = result["extra"]["tenant"]
     data = request.get_json()
 
-    # remove all risk managers
-    mappings = UserRole.get_mappings_for_role_in_tenant("riskmanager", tenant.id)
-    for mapping in mappings:
-        db.session.delete(mapping)
-    db.session.commit()
-
-    for email in data:
-        if user := User.find_by_email(email):
-            current_roles = tenant.get_roles_for_member(user)
-            if "riskmanager" not in current_roles:
-                current_roles.append("riskmanager")
-                tenant.set_roles_for_user(user, list_of_role_names=current_roles)
+    tenant.set_members_for_role("riskmanager", data)
     return jsonify({"message": "ok"})
 
 
@@ -289,18 +277,7 @@ def set_risk_viewers_for_tenant(id):
     tenant = result["extra"]["tenant"]
     data = request.get_json()
 
-    # remove all risk viewers
-    mappings = UserRole.get_mappings_for_role_in_tenant("riskviewer", tenant.id)
-    for mapping in mappings:
-        db.session.delete(mapping)
-    db.session.commit()
-
-    for email in data:
-        if user := User.find_by_email(email):
-            current_roles = tenant.get_roles_for_member(user)
-            if "riskviewer" not in current_roles:
-                current_roles.append("riskviewer")
-                tenant.set_roles_for_user(user, list_of_role_names=current_roles)
+    tenant.set_members_for_role("riskviewer", data)
     return jsonify({"message": "ok"})
 
 
@@ -311,13 +288,5 @@ def set_vendors_for_tenant(id):
     tenant = result["extra"]["tenant"]
     data = request.get_json()
 
-    # remove all risk vendors
-    mappings = UserRole.get_mappings_for_role_in_tenant("vendor", tenant.id)
-    for mapping in mappings:
-        db.session.delete(mapping)
-    db.session.commit()
-
-    for email in data:
-        if user := User.find_by_email(email):
-            tenant.set_roles_for_user(user, list_of_role_names=["vendor"])
+    tenant.set_members_for_role("vendor", data, only_role=True)
     return jsonify({"message": "ok"})
